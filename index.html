@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050607">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>LUT Monitor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="LUT Monitor">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a field monitor on set: calm, exact, nothing decorative.
+   IDEA: the rig's onboard monitor, with a LUT box bolted on beside it.
+   PICTURE: the live graded image itself, framed in a black housing, with a compare split.
+   COLOUR and TYPE: housing black, tally red as the one accent; Inter Tight, tabular numbers.
+   LAYOUT: monitor left and sticky on phones; profile, look gallery and controls beside or below. */
+:root{color-scheme:light dark;--bg:light-dark(#e8eaed,#0b0c0e);--ink:light-dark(#121417,#e8eaed);--mut:light-dark(#59606a,#9aa1aa);--card:light-dark(#fff,#15171a);--line:light-dark(#d3d7dc,#262a30);--acc:#ff3b30;--hous:#050607}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:22px;max-width:1440px;margin:0 auto;padding:18px max(2vw,16px) 40px}
+header{grid-column:1/-1;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:32px;line-height:1.05;margin:0;letter-spacing:-.01em}
+h1 i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--acc);margin-right:10px;vertical-align:4px;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 25%,transparent)}
+.src{color:var(--mut);font-size:15px}
+.mon{align-self:start;position:sticky;top:12px;z-index:2}
+.hous{background:var(--hous);border-radius:18px;padding:10px;box-shadow:0 18px 40px -18px #000a,inset 0 1px 0 #ffffff14}
+.screen{position:relative;border-radius:9px;overflow:hidden;background:#000;display:grid;place-items:center;touch-action:none;user-select:none}
+#cv{display:block;width:100%;height:auto;max-height:72vh;object-fit:contain}
+.tag{position:absolute;top:10px;font:600 13px/1 "Inter Tight",sans-serif;color:#fff;background:#000a;padding:6px 8px;border-radius:6px;pointer-events:none}
+#tagL{left:10px}#tagR{right:10px}#tagR b{color:var(--acc);font-weight:700}
+.tr{display:flex;align-items:center;gap:10px;padding:10px 4px 2px;color:#cfd3d8;font-size:13px}
+.tr[hidden]{display:none}
+.tr input{flex:1;accent-color:var(--acc)}
+.tr button{background:#1b1e22;color:#fff;border:0;border-radius:8px;width:44px;height:36px;font-size:15px;cursor:pointer}
+.panel{display:grid;gap:18px;align-content:start}
+.blk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.blk h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px "Inter Tight",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{border-color:var(--mut)}.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:focus-visible,select:focus-visible,.card:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select{width:100%;min-height:46px;font:500 16px "Inter Tight",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
+.card{position:relative;border:2px solid transparent;border-radius:10px;padding:0;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;overflow:hidden;font:inherit}
+.card canvas{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.card span{display:block;font-size:13px;font-weight:600;padding:6px 8px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card[aria-pressed=true]{border-color:var(--acc)}
+.card .x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:#000b;color:#fff;font-size:15px;line-height:26px;text-align:center;padding:0}
+.card .kind{position:absolute;left:4px;top:4px;font-size:11px;font-weight:700;background:var(--acc);color:#fff;border-radius:4px;padding:2px 5px}
+.add{display:grid;place-items:center;aspect-ratio:auto;min-height:88px;border:2px dashed var(--line);color:var(--mut);font-weight:600;font-size:14px;text-align:center;padding:8px}
+.sl{display:grid;grid-template-columns:96px minmax(0,1fr) 58px;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.sl input{width:100%;accent-color:var(--acc);height:28px}.sl output{text-align:right;font-weight:600}
+.sl.off{opacity:.45}
+.msg{min-height:1.5em;font-size:14px;color:var(--mut);margin:0}
+.msg.err{color:var(--acc)}
+details{font-size:14px;color:var(--mut)}details p{margin:8px 0}summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:420px;width:calc(100% - 32px);padding:20px}
+dialog::backdrop{background:#0008}dialog h3{margin:0 0 8px;font-size:18px}dialog .btn{width:100%;justify-content:flex-start;text-align:left;margin-top:8px;height:auto;padding:10px 14px;display:block}
+dialog .btn small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);gap:16px}.mon{top:0;margin:0 calc(-1*max(2vw,16px));}.hous{border-radius:0;padding:6px}#cv{max-height:44vh}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1><i></i>LUT Monitor</h1><span class="src" id="srcName">Demo frame · S-Log3 / S-Gamut3.Cine</span></header>
+
+<section class="mon" aria-label="Monitor">
+  <div class="hous">
+    <div class="screen" id="screen">
+      <canvas id="cv" width="960" height="540"></canvas>
+      <div class="tag" id="tagL" hidden>Original</div>
+      <div class="tag" id="tagR"><b>●</b> <span id="lookName">Natural</span></div>
+    </div>
+    <div class="tr" id="tr" hidden>
+      <button id="play" aria-label="Play or pause">❚❚</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+      <span id="time">0:00</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="blk">
+    <h2>Source</h2>
+    <div class="row">
+      <label class="btn pri" for="fileIn">Open clip or photo</label>
+      <input type="file" id="fileIn" accept="video/*,image/*" hidden>
+      <button class="btn" id="liveBtn">Live input</button>
+      <button class="btn" id="demoBtn">Demo frame</button>
+    </div>
+    <select id="camSel" aria-label="Live device" style="margin-top:10px" hidden></select>
+  </div>
+
+  <div class="blk">
+    <h2>Camera picture profile</h2>
+    <select id="prof" aria-label="Picture profile the footage was shot in"></select>
+    <p class="hint" id="profHint"></p>
+  </div>
+
+  <div class="blk">
+    <h2>Look gallery</h2>
+    <div class="gal" id="gal"></div>
+    <input type="file" id="lutIn" accept=".cube" hidden>
+  </div>
+
+  <div class="blk">
+    <div class="sl" id="slS"><label for="str">Strength</label><input type="range" id="str" min="0" max="100" value="100"><output id="strO">100%</output></div>
+    <div class="sl" id="slE"><label for="ev">Exposure</label><input type="range" id="ev" min="-3" max="3" step=".1" value="0"><output id="evO">0.0</output></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="cmpBtn" aria-pressed="false">Compare</button>
+      <button class="btn" id="zebBtn" aria-pressed="false">Zebras</button>
+      <button class="btn" id="saveBtn">Save frame</button>
+      <button class="btn" id="cubeBtn">Export .cube</button>
+    </div>
+  </div>
+
+  <p class="msg" id="msg" aria-live="polite"></p>
+
+  <details>
+    <summary>How the conversion works</summary>
+    <p>Log and HLG profiles are converted with the published curve and gamut math: the Log curve is decoded to linear light, the S-Gamut colours are converted to Rec.709, a gentle filmic curve rolls off highlights, and then the look is applied. S-Cinetone, Cine, ITU709 and Movie/Still footage already looks normal, so looks are applied to it directly.</p>
+    <p>For a camera maker's official conversion LUTs, or LUTs you bought, use <b>Import .cube</b> and choose “converts Log footage”. Your imported LUTs stay saved in this browser.</p>
+    <p><b>Export .cube</b> saves the current profile + look + strength + exposure as one LUT you can load in DaVinci Resolve, Premiere, Final Cut or CapCut, or on cameras that accept user LUTs.</p>
+    <p>Some phones can't play 10-bit 4:2:2 clips in the browser. If a clip won't open, record in 4:2:0 or use a transferred proxy.</p>
+  </details>
+</section>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dlgT">How should this LUT be used?</h3>
+  <button class="btn" data-m="log">Converts Log footage<small>e.g. an S-Log3 → 709 LUT. Applied straight to the Log image.</small></button>
+  <button class="btn" data-m="look">Creative look<small>For footage that already looks normal. Applied after the conversion.</small></button>
+</dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+const msg=(t,err)=>{const m=$('msg');m.textContent=t||'';m.className='msg'+(err?' err':'')};
+// ---- colour science ----
+const SG3C=[1.6269474,-0.5401385,-0.0868089,-0.1785155,1.4179409,-0.2394254,-0.0444361,-0.1959199,1.2403560];
+const SG3=[1.8467789,-0.5259861,-0.3207928,-0.4441532,1.2594429,0.1847103,0.0408554,-0.0156005,0.9747451];
+const B2020=[1.6605,-0.5876,-0.0728,-0.1246,1.1329,-0.0083,-0.0182,-0.1006,1.1187];
+const mul=(m,r,g,b)=>[m[0]*r+m[1]*g+m[2]*b,m[3]*r+m[4]*g+m[5]*b,m[6]*r+m[7]*g+m[8]*b];
+const inv3=m=>{const[a,b,c,d,e,f,g,h,i]=m,A=e*i-f*h,B=f*g-d*i,C=d*h-e*g,D=a*A+b*B+c*C;return[A/D,(c*h-b*i)/D,(b*f-c*e)/D,B/D,(a*i-c*g)/D,(c*d-a*f)/D,C/D,(b*g-a*h)/D,(a*e-b*d)/D]};
+const BRK=171.2102946929;
+const slog3=v=>{const c=v*876+64;return c>=BRK?Math.pow(10,(c-420)/261.5)*.19-.01:(c-95)*.01125/(BRK-95)};
+const slog3Enc=l=>{const c=l>=.01125?420+261.5*Math.log10((l+.01)/.19):95+l*(BRK-95)/.01125;return clamp((c-64)/876)};
+const slog2=y=>(y>=.030001222851889303?Math.pow(10,(y-.646596)/.432699)-.037584:(y-.030001222851889303)/5)*.9*219/155;
+const hlg=E=>{const a=.17883277,b=.28466892,c=.55991073;return(E<=.5?E*E/3:(Math.exp((E-c)/a)+b)/12)*3.74};
+const tone=x=>{x=Math.max(0,x*.72);return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14))};
+const enc=x=>(x=clamp(x),x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055);
+const dec=x=>x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4);
+const PROFILES=[
+ {id:'s3c',g:'Log',name:'S-Log3 · S-Gamut3.Cine (PP8)',k:slog3,m:SG3C,h:'Most common Sony Log. Decodes S-Log3, converts S-Gamut3.Cine to Rec.709, then the look.'},
+ {id:'s3',g:'Log',name:'S-Log3 · S-Gamut3 (PP9)',k:slog3,m:SG3,h:'Wider gamut than .Cine. Decodes S-Log3, converts S-Gamut3 to Rec.709, then the look.'},
+ {id:'s2',g:'Log',name:'S-Log2 · S-Gamut (PP7)',k:slog2,m:SG3,h:'Older Log curve. Decodes S-Log2, converts S-Gamut to Rec.709, then the look.'},
+ {id:'hlg',g:'HLG',name:'HLG / HLG1 / HLG2 / HLG3 · BT.2020 (PP10)',k:hlg,m:B2020,h:'Decodes the HLG curve, converts BT.2020 color to Rec.709 and tone-maps it to a normal screen.'},
+ {id:'hlg7',g:'HLG',name:'HLG · 709 color mode',k:hlg,m:null,h:'Decodes the HLG curve (709 color) and tone-maps it to a normal screen.'},
+ {id:'scin',g:'Ready to view',name:'S-Cinetone (PP11)',k:null,h:'Already display-ready, so looks are applied directly with no conversion.'},
+ {id:'cine',g:'Ready to view',name:'Cine1 / Cine2 / Cine3 / Cine4 (PP5–PP6)',k:null,h:'Cine gammas are display-ready (a little flat), so looks are applied directly.'},
+ {id:'709',g:'Ready to view',name:'ITU709 / ITU709(800%) (PP3–PP4)',k:null,h:'Standard broadcast gamma: looks are applied directly.'},
+ {id:'std',g:'Ready to view',name:'Movie / Still / Standard (PP1–PP2)',k:null,h:'Standard picture: looks are applied directly.'}];
+const prof=()=>PROFILES.find(p=>p.id===S.profile)||PROFILES[0];
+function tech(r,g,b,P,ev){
+ const k=Math.pow(2,ev);
+ if(!P.k)return ev?[enc(dec(r)*k),enc(dec(g)*k),enc(dec(b)*k)]:[r,g,b];
+ let R=P.k(r),G=P.k(g),B=P.k(b);if(P.m)[R,G,B]=mul(P.m,R,G,B);
+ return[enc(tone(R*k)),enc(tone(G*k)),enc(tone(B*k))];
+}
+// ---- looks ----
+const LOOKS=[
+ {id:'natural',name:'Natural',p:{}},
+ {id:'soft',name:'Soft Cine',p:{con:.9,sat:.92,lift:.03,gain:.97,temp:.1}},
+ {id:'teal',name:'Teal & Orange',p:{con:1.1,sat:1.05,sh:[-.12,.02,.1],hi:[.1,.03,-.08]}},
+ {id:'gold',name:'Golden Hour',p:{temp:.6,con:1.05,sat:1.1,hi:[.06,.03,-.04]}},
+ {id:'nordic',name:'Nordic',p:{temp:-.5,sat:.75,con:1.05,lift:.02}},
+ {id:'fade',name:'Faded Film',p:{con:.92,lift:.07,gain:.94,sat:.85,sh:[0,.04,.05],hi:[.05,.03,0]}},
+ {id:'vivid',name:'Vivid',p:{con:1.15,sat:1.35}},
+ {id:'emerald',name:'Emerald',p:{sh:[-.04,.06,.02],hi:[.03,.05,-.03],sat:.9,con:1.08}},
+ {id:'bleach',name:'Bleach Bypass',p:{con:1.3,sat:.45}},
+ {id:'night',name:'Day for Night',p:{temp:-.9,gain:.62,sat:.6,con:1.1}},
+ {id:'noir',name:'Noir',p:{sat:0,con:1.35}},
+ {id:'sepia',name:'Sepia',p:{sat:0,con:1.05,lift:.02,sh:[.06,.02,-.04],hi:[.1,.05,-.04]}}];
+function applyLook(c,p){
+ let[r,g,b]=c;
+ if(p.temp){r*=1+p.temp*.08;b*=1-p.temp*.08}
+ const con=p.con??1,lift=p.lift||0,gain=p.gain??1,sat=p.sat??1;
+ const f=x=>{x=.45+(x-.45)*con;return lift+clamp(x)*(gain-lift)};
+ r=f(r);g=f(g);b=f(b);
+ const Y=.2126*r+.7152*g+.0722*b;
+ r=Y+(r-Y)*sat;g=Y+(g-Y)*sat;b=Y+(b-Y)*sat;
+ const s=(1-Y)*(1-Y)*.25,h=Y*Y*.25;
+ if(p.sh){r+=p.sh[0]*s;g+=p.sh[1]*s;b+=p.sh[2]*s}
+ if(p.hi){r+=p.hi[0]*h;g+=p.hi[1]*h;b+=p.hi[2]*h}
+ return[clamp(r),clamp(g),clamp(b)];
+}
+function sampleCube(L,r,g,b){
+ const N=L.N,d=L.data,q=[r,g,b].map((v,i)=>clamp((v-L.min[i])/(L.max[i]-L.min[i]))*(N-1));
+ const i0=q.map(v=>Math.min(N-2,Math.floor(v))),f=q.map((v,i)=>v-i0[i]),o=[0,0,0];
+ for(let c=0;c<8;c++){const dr=c&1,dg=c>>1&1,db=c>>2&1,w=(dr?f[0]:1-f[0])*(dg?f[1]:1-f[1])*(db?f[2]:1-f[2]);
+  if(!w)continue;const ix=(((i0[2]+db)*N+i0[1]+dg)*N+i0[0]+dr)*3;o[0]+=d[ix]*w;o[1]+=d[ix+1]*w;o[2]+=d[ix+2]*w}
+ return o.map(v=>clamp(v));
+}
+function full(r,g,b,look,s){
+ const P=prof(),ev=look.mode==='log'?0:S.ev,t=tech(r,g,b,P,ev);
+ const o=look.cube?(look.mode==='log'?sampleCube(look,r,g,b):sampleCube(look,t[0],t[1],t[2])):applyLook(t,look.p);
+ return[t[0]+(o[0]-t[0])*s,t[1]+(o[1]-t[1])*s,t[2]+(o[2]-t[2])*s];
+}
+function bake(N,look,s,float){
+ const d=float?new Float32Array(N*N*N*3):new Uint8Array(N*N*N*4);let i=0;
+ for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){
+  const v=full(r/(N-1),g/(N-1),b/(N-1),look,s);
+  if(float){d[i++]=v[0];d[i++]=v[1];d[i++]=v[2]}else{d[i++]=v[0]*255+.5;d[i++]=v[1]*255+.5;d[i++]=v[2]*255+.5;d[i++]=255}}
+ return d;
+}
+// ---- WebGL ----
+function mkR(cv){
+ const gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});if(!gl)return null;
+ const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s};
+ const p=gl.createProgram();
+ gl.attachShader(p,sh(gl.VERTEX_SHADER,`#version 300 es
+const vec2 P[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));out vec2 uv;
+void main(){vec2 q=P[gl_VertexID];uv=q*.5+.5;gl_Position=vec4(q,0,1);}`));
+ gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;precision highp sampler3D;
+uniform sampler2D S;uniform sampler3D L;uniform float N,sp,px,zb;in vec2 uv;out vec4 o;
+void main(){vec3 c=texture(S,uv).rgb;vec3 g=texture(L,c*((N-1.)/N)+.5/N).rgb;bool raw=uv.x<sp;vec3 r=raw?c:g;
+if(zb>.5&&!raw){float y=dot(g,vec3(.2126,.7152,.0722));if(y>.94&&mod(gl_FragCoord.x+gl_FragCoord.y,14.)<7.)r=vec3(.1);}
+if(sp>0.&&abs(uv.x-sp)<px)r=vec3(1);o=vec4(r,1);}`));
+ gl.linkProgram(p);gl.useProgram(p);
+ const U=n=>gl.getUniformLocation(p,n);gl.uniform1i(U('S'),0);gl.uniform1i(U('L'),1);
+ const vao=gl.createVertexArray(),ts=gl.createTexture(),tl=gl.createTexture();
+ const par=t=>{for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_R,gl.CLAMP_TO_EDGE]])gl.texParameteri(t,k,v)};
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ts);par(gl.TEXTURE_2D);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,tl);par(gl.TEXTURE_3D);
+ const R={n:2,
+  src(el){gl.activeTexture(gl.TEXTURE0);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el)},
+  lut(d,n){gl.activeTexture(gl.TEXTURE1);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,n,n,n,0,gl.RGBA,gl.UNSIGNED_BYTE,d);R.n=n},
+  draw(sp,zb){gl.viewport(0,0,cv.width,cv.height);gl.useProgram(p);gl.bindVertexArray(vao);gl.uniform1f(U('N'),R.n);gl.uniform1f(U('sp'),sp);gl.uniform1f(U('px'),1.5/cv.width);gl.uniform1f(U('zb'),zb?1:0);gl.drawArrays(gl.TRIANGLES,0,3)}};
+ return R;
+}
+// ---- state ----
+let S={profile:'s3c',look:'natural',strength:1,ev:0,compare:false,zebra:false,split:.5};
+try{Object.assign(S,JSON.parse(localStorage.getItem('lutmon')||'{}'),{compare:false,zebra:false,split:.5})}catch(e){}
+const keep=()=>{try{localStorage.setItem('lutmon',JSON.stringify(S))}catch(e){}};
+let customs=[],src=null,srcDirty=false,lutDirty=true,drawDirty=true,stream=null;
+const looks=()=>LOOKS.concat(customs);
+const cur=()=>looks().find(l=>l.id===S.look)||LOOKS[0];
+const cv=$('cv'),tcv=document.createElement('canvas');
+let main,thumb;
+try{main=mkR(cv);thumb=mkR(tcv)}catch(e){console.error(e)}
+// ---- IndexedDB for imported LUTs ----
+const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('lutmon',1);r.onupgradeneeded=()=>r.result.createObjectStore('luts',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const dbDo=async(mode,fn)=>{try{const d=await idb();return await new Promise(res=>{const q=fn(d.transaction('luts',mode).objectStore('luts'));q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}};
+// ---- UI: profiles ----
+{const groups={};for(const p of PROFILES)(groups[p.g]=groups[p.g]||[]).push(p);
+ $('prof').innerHTML=Object.entries(groups).map(([g,ps])=>`<optgroup label="${g}">${ps.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`).join('');}
+function syncUI(){
+ $('prof').value=S.profile;$('profHint').textContent=prof().h;
+ $('str').value=Math.round(S.strength*100);$('strO').textContent=Math.round(S.strength*100)+'%';
+ $('ev').value=S.ev;$('evO').textContent=(S.ev>0?'+':'')+S.ev.toFixed(1);
+ const L=cur(),logL=L.mode==='log';$('slE').classList.toggle('off',logL);$('ev').disabled=logL;
+ $('lookName').textContent=L.name;$('tagL').hidden=!S.compare;
+ $('cmpBtn').setAttribute('aria-pressed',S.compare);$('zebBtn').setAttribute('aria-pressed',S.zebra);
+ for(const c of document.querySelectorAll('.card[data-id]'))c.setAttribute('aria-pressed',c.dataset.id===S.look);
+}
+function renderGallery(){
+ const g=$('gal');g.textContent='';
+ for(const L of looks()){
+  const b=document.createElement('button');b.className='card';b.dataset.id=L.id;
+  const c=document.createElement('canvas');c.width=160;c.height=90;b.append(c);
+  const s=document.createElement('span');s.textContent=L.name;b.append(s);
+  if(L.cube){const k=document.createElement('em');k.className='kind';k.textContent=L.mode==='log'?'LOG LUT':'LUT';b.append(k);
+   const x=document.createElement('span');x.className='x';x.textContent='×';x.setAttribute('role','button');x.setAttribute('aria-label','Remove '+L.name);x.dataset.del=L.id;b.append(x)}
+  g.append(b);
+ }
+ const a=document.createElement('button');a.className='card add';a.id='addLut';a.textContent='+ Import .cube LUT';g.append(a);
+ syncUI();thumbs();
+}
+let thumbT=0;
+function thumbs(){clearTimeout(thumbT);thumbT=setTimeout(()=>{
+ if(!thumb||!src)return;
+ const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;if(!w||!h)return;
+ tcv.width=160;tcv.height=Math.max(40,Math.min(284,Math.round(160*h/w)));
+ try{thumb.src(src)}catch(e){return}
+ for(const c of document.querySelectorAll('.card[data-id]')){
+  const L=looks().find(l=>l.id===c.dataset.id);if(!L)continue;
+  thumb.lut(bake(17,L,1),17);thumb.draw(-1,false);
+  const k=c.querySelector('canvas');k.width=tcv.width;k.height=tcv.height;k.style.aspectRatio=tcv.width+'/'+tcv.height;
+  k.getContext('2d').drawImage(tcv,0,0);
+ }
+},120)}
+// ---- sources ----
+function setSource(el,name){
+ if(src&&src.tagName==='VIDEO'&&src!==el){src.pause();if(src.src.startsWith('blob:'))URL.revokeObjectURL(src.src)}
+ if(stream&&el.srcObject!==stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('camSel').hidden=true}
+ src=el;$('srcName').textContent=name;
+ const w=el.videoWidth||el.naturalWidth||el.width,h=el.videoHeight||el.naturalHeight||el.height,sc=Math.min(1,1920/Math.max(w,h));
+ cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);
+ $('tr').hidden=!(el.tagName==='VIDEO'&&!el.srcObject);
+ srcDirty=drawDirty=true;thumbs();
+}
+function demo(){
+ const W=960,H=540,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ let gr=x.createLinearGradient(0,0,0,H*.68);gr.addColorStop(0,'#3d78bd');gr.addColorStop(.75,'#e9b98d');gr.addColorStop(1,'#f6d3a4');x.fillStyle=gr;x.fillRect(0,0,W,H);
+ x.fillStyle='#fff3d6';x.beginPath();x.arc(735,300,46,0,7);x.fill();
+ x.fillStyle='#4a5a3a';x.beginPath();x.moveTo(0,370);for(let i=0;i<=W;i+=40)x.lineTo(i,350-40*Math.sin(i/130)-18*Math.sin(i/47));x.lineTo(W,H);x.lineTo(0,H);x.fill();
+ gr=x.createLinearGradient(0,380,0,H);gr.addColorStop(0,'#5c6b3c');gr.addColorStop(1,'#2a2a1c');x.fillStyle=gr;x.fillRect(0,400,W,H-400);
+ const P=['#735244','#c29682','#627a9d','#576c43','#8580b1','#67bdaa','#d67e2c','#505ba6','#c15a63','#5e3c6c','#9dbc40','#e0a32e','#383d96','#469449','#af363c','#e7c71f','#bb5695','#0885a1','#f3f3f2','#c8c8c8','#a0a0a0','#7a7a79','#555555','#343434'];
+ x.fillStyle='#161616';x.fillRect(40,300,330,214);P.forEach((p,i)=>{x.fillStyle=p;x.fillRect(52+(i%6)*53,312+Math.floor(i/6)*50,45,42)});
+ x.fillStyle='#d9a57b';x.beginPath();x.ellipse(560,420,38,48,0,0,7);x.fill();x.fillStyle='#22262c';x.fillRect(512,462,96,90);
+ const im=x.getImageData(0,0,W,H),d=im.data,M=inv3(SG3C);
+ for(let y=0;y<H;y++)for(let X=0;X<W;X++){const i=(y*W+X)*4,dist=Math.hypot(X-735,y-300),boost=1+9*Math.pow(clamp(1-dist/110),2);
+  const l=mul(M,dec(d[i]/255)*boost,dec(d[i+1]/255)*boost,dec(d[i+2]/255)*boost);
+  d[i]=slog3Enc(l[0])*255;d[i+1]=slog3Enc(l[1])*255;d[i+2]=slog3Enc(l[2])*255}
+ x.putImageData(im,0,0);
+ setSource(c,'Demo frame · S-Log3 / S-Gamut3.Cine');
+}
+$('fileIn').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';const url=URL.createObjectURL(f);msg('');
+ if(f.type.startsWith('image/')){const im=new Image();im.onload=()=>setSource(im,f.name);im.onerror=()=>msg('That image could not be opened.',1);im.src=url;return}
+ const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');
+ v.onloadeddata=()=>{setSource(v,f.name);v.play().catch(()=>{});$('play').textContent='❚❚'};
+ v.onerror=()=>msg('This browser can’t play that clip. 10-bit 4:2:2 or some H.265 files often fail on phones; try a 4:2:0 recording or a proxy.',1);
+ v.onseeked=()=>{drawDirty=srcDirty=true;thumbs()};v.onpause=()=>{$('play').textContent='▶';thumbs()};v.onplay=()=>$('play').textContent='❚❚';
+ v.src=url;
+};
+async function live(id){
+ if(!navigator.mediaDevices?.getUserMedia){msg('Live input isn’t available in this browser.',1);return}
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:{ideal:1920}}:{width:{ideal:1920}},audio:false});
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.srcObject=st;
+  await v.play();if(stream)stream.getTracks().forEach(t=>t.stop());
+  setSource(v,'Live · '+(st.getVideoTracks()[0]?.label||'camera'));stream=st;msg('');
+  const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),sel=$('camSel');
+  sel.innerHTML='';devs.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('Video input '+(i+1));sel.append(o)});
+  sel.value=st.getVideoTracks()[0]?.getSettings().deviceId||'';sel.hidden=devs.length<2;
+  liveT=setInterval(()=>{if(src===v)thumbs();else clearInterval(liveT)},2500);
+ }catch(e){msg(e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow camera access for this site in your browser settings, then tap Live input again.':e&&e.name==='NotFoundError'?'No camera or capture card was found. Plug in the capture card, then tap Live input again.':'Live input couldn’t start: '+(e&&e.message||'unknown error'),1)}
+}
+let liveT=0;
+$('liveBtn').onclick=()=>live();$('camSel').onchange=e=>live(e.target.value);$('demoBtn').onclick=()=>{msg('');demo()};
+$('play').onclick=()=>{if(src?.tagName!=='VIDEO')return;src.paused?src.play():src.pause()};
+$('seek').oninput=e=>{if(src?.duration)src.currentTime=src.duration*e.target.value/1000};
+// ---- controls ----
+$('prof').onchange=e=>{S.profile=e.target.value;lutDirty=true;keep();syncUI();thumbs()};
+$('str').oninput=e=>{S.strength=e.target.value/100;lutDirty=true;keep();syncUI()};
+$('ev').oninput=e=>{S.ev=+e.target.value;lutDirty=true;keep();syncUI();thumbs()};
+$('cmpBtn').onclick=()=>{S.compare=!S.compare;drawDirty=true;syncUI()};
+$('zebBtn').onclick=()=>{S.zebra=!S.zebra;drawDirty=true;syncUI()};
+$('gal').onclick=async e=>{
+ const del=e.target.closest('[data-del]');
+ if(del){e.stopPropagation();const id=del.dataset.del;customs=customs.filter(c=>c.id!==id);await dbDo('readwrite',s=>s.delete(id));if(S.look===id){S.look='natural';lutDirty=true}keep();renderGallery();return}
+ if(e.target.closest('#addLut')){$('lutIn').click();return}
+ const c=e.target.closest('.card[data-id]');if(!c)return;S.look=c.dataset.id;lutDirty=true;keep();syncUI();
+};
+const screen=$('screen');let drag=false;
+const setSplit=e=>{const r=cv.getBoundingClientRect(),cw=Math.min(r.width,r.height*cv.width/cv.height),x0=r.left+(r.width-cw)/2;S.split=clamp((e.clientX-x0)/cw,.02,.98);drawDirty=true};
+screen.onpointerdown=e=>{if(!S.compare)return;drag=true;screen.setPointerCapture(e.pointerId);setSplit(e)};
+screen.onpointermove=e=>{if(drag)setSplit(e)};screen.onpointerup=screen.onpointercancel=()=>drag=false;
+// ---- import .cube ----
+function parseCube(t){
+ let N=0,min=[0,0,0],max=[1,1,1],a=[];
+ for(let l of t.split(/\r?\n/)){l=l.trim();if(!l||l[0]==='#')continue;const w=l.split(/\s+/);
+  if(w[0]==='LUT_3D_SIZE')N=+w[1];else if(w[0]==='LUT_1D_SIZE')throw '1D LUTs aren’t supported, only 3D .cube files.';
+  else if(w[0]==='DOMAIN_MIN')min=w.slice(1,4).map(Number);else if(w[0]==='DOMAIN_MAX')max=w.slice(1,4).map(Number);
+  else if(/^[-+\d.]/.test(w[0]))a.push(+w[0],+w[1],+w[2])}
+ if(!N||a.length!==N*N*N*3)throw 'That file doesn’t look like a valid 3D .cube LUT.';
+ return{N,min,max,data:new Float32Array(a)};
+}
+const askMode=name=>new Promise(res=>{const d=$('dlg');const guess=/log|gamut|hlg|709/i.test(name)?'log':'look';
+ if(!d.showModal){res(guess);return}$('dlgT').textContent='How should “'+name+'” be used?';
+ d.onclick=e=>{const b=e.target.closest('[data-m]');if(b){d.close();res(b.dataset.m)}};d.oncancel=()=>res(guess);d.showModal()});
+$('lutIn').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ try{const L=parseCube(await f.text()),name=f.name.replace(/\.cube$/i,'').slice(0,40);
+  L.mode=await askMode(name);L.id='c'+Date.now();L.name=name;L.cube=true;
+  customs.push(L);await dbDo('readwrite',s=>s.put(L));S.look=L.id;lutDirty=true;keep();renderGallery();msg('Imported '+name+'.');
+ }catch(err){msg(typeof err==='string'?err:'Couldn’t read that LUT file.',1)}
+};
+// ---- save + export ----
+let dl=null;
+(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
+async function saveFile(name,data,fallbackText){
+ if(dl){try{await dl.save({filename:name,data});msg('Saved '+name+'.');return}catch(e){if(e?.code==='declined'){msg('Save cancelled.');return}}}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove();msg('Saved '+name+' to your downloads.');return}catch(e){}
+ if(fallbackText){try{await navigator.clipboard.writeText(fallbackText);msg('Saving files isn’t available here, so the .cube text was copied. Paste it into a file named '+name+'.');return}catch(e){}}
+ msg('Saving isn’t available in this view.',1)
+}
+const slug=s=>s.replace(/[^\w.-]+/g,'-').replace(/-+/g,'-').slice(0,60);
+$('saveBtn').onclick=()=>{
+ if(!main||!src)return;main.src(src);main.draw(-1,false);
+ cv.toBlob(b=>{drawDirty=true;if(b)saveFile(slug(prof().id+'-'+cur().name)+'.png',b)},'image/png');
+};
+$('cubeBtn').onclick=()=>{
+ const N=33,L=cur(),d=bake(N,L,S.strength,true);
+ const asc=s=>s.replace(/·/g,'-').replace(/[–]/g,'-').replace(/[^\x20-\x7e]/g,'').replace(/"/g,'');
+ let t=`TITLE "${asc(prof().name)} - ${asc(L.name)}"\n# Made with LUT Monitor. Input: ${asc(prof().name)}\nLUT_3D_SIZE ${N}\n`;
+ const lines=[];for(let i=0;i<d.length;i+=3)lines.push(d[i].toFixed(6)+' '+d[i+1].toFixed(6)+' '+d[i+2].toFixed(6));t+=lines.join('\n')+'\n';
+ saveFile(slug(prof().id+'-'+L.name)+'.cube',t,t);
+};
+// ---- loop ----
+function fmt(s){s=Math.max(0,s|0);return(s/60|0)+':'+String(s%60).padStart(2,'0')}
+function frame(){
+ requestAnimationFrame(frame);if(!main||!src)return;
+ if(lutDirty){main.lut(bake(33,cur(),S.strength),33);lutDirty=false;drawDirty=true}
+ const vid=src.tagName==='VIDEO',playing=vid&&!src.paused;
+ if(vid&&src.readyState<2)return;
+ if(playing||srcDirty){try{main.src(src)}catch(e){return}srcDirty=false;drawDirty=true}
+ if(drawDirty){main.draw(S.compare?S.split:-1,S.zebra);drawDirty=false}
+ if(vid&&!src.srcObject&&src.duration){$('time').textContent=fmt(src.currentTime)+' / '+fmt(src.duration);if(playing)$('seek').value=src.currentTime/src.duration*1000}
+}
+if(!main){msg('This browser doesn’t support WebGL2, which the monitor needs.',1)}
+(async()=>{const saved=await dbDo('readonly',s=>s.getAll());if(saved?.length)customs=saved;renderGallery();})();
+renderGallery();demo();requestAnimationFrame(frame);
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
