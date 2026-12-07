@@ -1,0 +1,13 @@
+{
+  "name": "LUT Monitor",
+  "short_name": "LUT Monitor",
+  "description": "Preview Log and HLG footage with LUTs and looks.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0c0e",
+  "theme_color": "#050607",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
